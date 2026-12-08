@@ -92,6 +92,29 @@ input[type=number]{width:70px;border:1px solid var(--line);border-radius:8px;pad
 .btn.know{color:var(--ok);border-color:var(--ok)}
 .actions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:12px}
 .actions .btn{padding:10px 4px;font-size:14px;line-height:1.2;min-width:0}
+.gcard{display:flex;gap:12px;align-items:center}
+.gcard .gtext{flex:1;min-width:0} .gtitle{font-weight:700;font-size:16px;margin-bottom:2px} .gbest{margin-top:6px;color:var(--accent)}
+.gbar{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:var(--muted);margin:0 2px 8px}
+.gbar b{color:var(--text);font-size:16px}
+.opts{display:grid;gap:8px;margin-top:14px}
+.opt{display:flex;gap:10px;align-items:flex-start;text-align:left;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:11px 12px;cursor:pointer;font-size:15px;line-height:1.35;transition:background .15s}
+.opt .kb{flex:none;width:20px;height:20px;border-radius:6px;background:var(--bg);color:var(--muted);font-size:12px;display:flex;align-items:center;justify-content:center;margin-top:1px}
+.opt.ok{background:var(--ok);border-color:var(--ok);color:#fff} .opt.bad{background:var(--bad);border-color:var(--bad);color:#fff}
+.opt.ok .kb,.opt.bad .kb{background:rgba(255,255,255,.25);color:#fff}
+.opt.sel,.pchip.sel{outline:2px solid var(--blue);outline-offset:1px}
+.big{font-size:46px;font-weight:800;margin:4px 0 6px;letter-spacing:-.02em}
+.pchips{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0 14px}
+.pchip{border:1px solid var(--line);border-radius:999px;padding:7px 12px;background:var(--card);cursor:pointer;font-size:14px;text-align:left}
+.pchip.ok{background:var(--ok);color:#fff;border-color:var(--ok);opacity:.55;cursor:default}
+.pchip.bad{background:var(--bad);color:#fff;border-color:var(--bad)}
+.ptargets{display:grid;gap:8px} .ptargets.grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.ptargets.grid .opt{padding:6px;justify-content:center}
+.ptargets img{width:100%;height:130px;object-fit:contain;background:#fff;border-radius:8px;display:block}
+.ptarget.ok{opacity:.55;cursor:default}
+.miss{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}
+.miss:first-of-type{border-top:0}
+.miss img{width:64px;height:64px;object-fit:contain;background:#fff;border-radius:6px;flex:none}
+nav button{padding:8px 4px}
 .gate{max-width:420px;margin:12vh auto 0;text-align:center}
 .gate h2{font-size:20px}
 .fig{display:block;max-width:100%;max-height:300px;margin:12px auto 0;border-radius:10px;background:#fff;cursor:zoom-in}
@@ -132,6 +155,7 @@ input[type=number]{width:70px;border:1px solid var(--line);border-radius:8px;pad
   <div id="app" class="hide">
   <nav>
     <button data-tab="train" class="active">Тренировка</button>
+    <button data-tab="games">Игры</button>
     <button data-tab="rules">Правила</button>
     <button data-tab="table">Таблица</button>
     <button data-tab="settings">⚙︎</button>
@@ -158,6 +182,11 @@ input[type=number]{width:70px;border:1px solid var(--line);border-radius:8px;pad
         <div style="height:10px"></div>
         <div class="row small muted" style="gap:6px">Вопрос по мышце:</div>
         <div class="chips" id="prompt" style="margin-top:6px"></div>
+        <div style="height:10px"></div>
+        <div class="row small muted">Что спрашивать по мышце:</div>
+        <div class="chips" id="focus" style="margin-top:6px"></div>
+        <div style="height:10px"></div>
+        <label class="chip" style="display:inline-flex"><input type="checkbox" id="bookorder">Новые мышцы по порядку учебника</label>
         <div style="height:12px"></div>
         <div class="row small muted">
           Новых карточек в день: <input type="number" id="newlimit" min="0" max="200" step="5">
@@ -208,6 +237,19 @@ input[type=number]{width:70px;border:1px solid var(--line);border-radius:8px;pad
         <button class="btn primary" id="back">К началу</button>
       </div>
     </div>
+  </section>
+
+  <!-- GAMES -->
+  <section class="panel" id="p-games">
+    <div id="g-menu">
+      <div class="box">
+        <h2>Блоки</h2>
+        <div class="chips" id="g-blocks"></div>
+        <p class="small muted" style="margin:10px 0 0">Игры не меняют расписание карточек — это разминка и закрепление. Сохраняются только рекорды.</p>
+      </div>
+      <div id="g-list"></div>
+    </div>
+    <div id="g-play" class="hide"></div>
   </section>
 
   <!-- RULES -->
@@ -268,6 +310,8 @@ let IMG = {};               // ключ → data URL
 let CARDS = [], cardById = {};
 const TYPES = {m:"Мышцы", r:"Обратные вопросы"};
 const PROMPTS = {name:"по названию", pic:"по картинке", mix:"вперемешку"};
+const FOCUS = {all:"всё", f:"функции", oi:"начало и прикрепление"};
+const FOCUS_Q = {all:"Начало · прикрепление · функции", f:"Что делает мышца? (функции)", oi:"Начало и прикрепление"};
 
 // Одна карточка на мышцу; обратные вопросы блока идут после его мышц
 function buildCards(){
@@ -301,6 +345,7 @@ let state = migrate(load(LS) || {cards:{}, newDay:{date:"", count:0}});
 let prefs = Object.assign({blocks:["trunk"], types:["m","r"], prompt:"name", newLimit:20}, load(PREF) || {});
 if (prefs.types.some(t => "oifp".includes(t))) prefs.types = ["m", ...(prefs.types.includes("r") ? ["r"] : [])];
 if (!PROMPTS[prefs.prompt]) prefs.prompt = "name";
+if (!FOCUS[prefs.focus]) prefs.focus = "all";
 try { localStorage.setItem(LS, JSON.stringify(state)); } catch {}
 function load(k){ try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }
 function saveLocal(){ try { localStorage.setItem(LS, JSON.stringify(state)); } catch {} }
@@ -332,14 +377,19 @@ function renderChips(){
     `<label class="chip"><input type="checkbox" value="${k}" ${prefs.types.includes(k)?"checked":""}>${v}</label>`).join("");
   $("#prompt").innerHTML = Object.entries(PROMPTS).map(([k,v]) =>
     `<label class="chip"><input type="radio" name="prompt" value="${k}" ${prefs.prompt===k?"checked":""}>${v}</label>`).join("");
+  $("#focus").innerHTML = Object.entries(FOCUS).map(([k,v]) =>
+    `<label class="chip"><input type="radio" name="focus" value="${k}" ${prefs.focus===k?"checked":""}>${v}</label>`).join("");
+  $("#bookorder").checked = !!prefs.bookOrder;
   $("#newlimit").value = prefs.newLimit;
 }
 function readChips(){
   prefs.blocks = [...document.querySelectorAll("#blocks input:checked")].map(i => i.value);
   prefs.types = [...document.querySelectorAll("#types input:checked")].map(i => i.value);
   prefs.prompt = document.querySelector("#prompt input:checked")?.value || "name";
+  prefs.focus = document.querySelector("#focus input:checked")?.value || "all";
+  prefs.bookOrder = $("#bookorder").checked;
   prefs.newLimit = Math.max(0, parseInt($("#newlimit").value) || 0);
-  savePrefs(); renderStats();
+  savePrefs(); renderStats(); renderGames();
 }
 const selected = () => CARDS.filter(c => prefs.blocks.includes(c.g) && prefs.types.includes(c.type));
 
@@ -372,7 +422,9 @@ function startSession(cram){
   if (cram) list = shuffle(sel);
   else {
     const due = shuffle(sel.filter(c => state.cards[c.id] && state.cards[c.id].due <= now));
-    const fresh = sel.filter(c => !state.cards[c.id]).slice(0, Math.max(0, prefs.newLimit - newCountToday()));
+    // новые: мышцы вразнобой (или по учебнику), обратные вопросы всегда вразнобой
+    const nm = sel.filter(c => !state.cards[c.id] && c.type === "m"), nr = shuffle(sel.filter(c => !state.cards[c.id] && c.type === "r"));
+    const fresh = spread(prefs.bookOrder ? nm : shuffle(nm), nr).slice(0, Math.max(0, prefs.newLimit - newCountToday()));
     list = [...due, ...fresh];
   }
   // обратные вопросы равномерно между мышцами, а не пачкой
@@ -416,11 +468,11 @@ function showCard(){
     $("#q-field-wrap").classList.remove("hide");
     if (S.pic){
       $("#q-name").textContent = "Что это за мышца?";
-      $("#q-field").textContent = "Название · начало · прикрепление · функции";
+      $("#q-field").textContent = "Название · " + FOCUS_Q[prefs.focus].replace(/^./, s => s.toLowerCase());
       setImg($("#q-img"), c.m.n);
     } else {
       $("#q-name").textContent = `${c.m.n}. ${c.m.name}`;
-      $("#q-field").textContent = "Начало · прикрепление · функции";
+      $("#q-field").textContent = FOCUS_Q[prefs.focus];
     }
   }
   $("#q-input").value = "";
@@ -489,7 +541,7 @@ function muscleBody(m, withImg = true){
   return (withImg && IMG[m.n] ? `<img class="fig" src="${IMG[m.n]}" alt="" loading="lazy">` : "") +
     `<p><span class="lab">Начало:</span> ${esc(m.o)}</p><p><span class="lab">Прикрепление:</span> ${esc(m.i)}</p><p><span class="lab">Функции:</span> ${esc(m.f)}</p>`;
 }
-const secHtml = m => [["Начало", m.o], ["Прикрепление", m.i], ["Функции", m.f]]
+const secHtml = m => (prefs.focus === "f" ? [["Функции", m.f], ["Начало", m.o], ["Прикрепление", m.i]] : [["Начало", m.o], ["Прикрепление", m.i], ["Функции", m.f]])
   .map(([l, t]) => `<div class="sec"><div class="lab">${l}</div><div>${esc(t)}</div></div>`).join("");
 const exHtml = m => m.ex?.length ? `<b>В упражнениях</b><ul>${m.ex.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : "";
 function renderTable(){
@@ -535,7 +587,7 @@ function gate(title, text, actions = [], upload = false){
 }
 function openApp(content, images){
   C = content; IMG = images || {};
-  buildCards(); renderChips(); renderStats(); renderTable(); renderRules();
+  buildCards(); renderChips(); renderStats(); renderTable(); renderRules(); renderGames();
   $("#gate").classList.add("hide"); $("#app").classList.remove("hide");
 }
 
@@ -549,6 +601,11 @@ function merge(a, b){ // по каждой карточке берём боле�
   if (b.newDay){
     if (b.newDay.date > out.newDay.date){ out.newDay = {...b.newDay}; changed = true; }
     else if (b.newDay.date === out.newDay.date && b.newDay.count > out.newDay.count){ out.newDay.count = b.newDay.count; changed = true; }
+  }
+  out.best = {...(a.best || {})};
+  for (const [k, v] of Object.entries(b.best || {})){
+    const cur = out.best[k], better = cur === undefined || (k.startsWith("pairs") ? v < cur : v > cur);
+    if (better && cur !== v){ out.best[k] = v; changed = true; }
   }
   return {state: out, changed};
 }
@@ -620,7 +677,7 @@ const Sync = {
     if (!this.user || !this.fb || !C) return;
     clearTimeout(this.timer);
     this.timer = setTimeout(async () => {
-      try { this.set("busy"); await this.fb.fs.setDoc(this.ref(), {cards: state.cards, newDay: state.newDay, updatedAt: Date.now()}); this.set("on"); }
+      try { this.set("busy"); await this.fb.fs.setDoc(this.ref(), {cards: state.cards, newDay: state.newDay, best: state.best || {}, updatedAt: Date.now()}); this.set("on"); }
       catch (e){ console.error(e); this.set("err"); }
     }, now ? 0 : 1200);
   },
@@ -721,18 +778,282 @@ $("#reset").onclick = e => {
   const b = e.currentTarget;
   if (!b.dataset.armed){ b.dataset.armed = 1; b.textContent = "Нажмите ещё раз — сброс будет и в облаке"; setTimeout(() => { delete b.dataset.armed; b.textContent = "Сбросить весь прогресс"; }, 4000); return; }
   delete b.dataset.armed; b.textContent = "Сбросить весь прогресс";
-  state = {cards:{}, newDay:{date:"", count:0}}; saveLocal();
-  if (Sync.user) Sync.fb.fs.setDoc(Sync.ref(), {cards:{}, newDay:state.newDay, updatedAt: Date.now()});
+  state = {cards:{}, newDay:{date:"", count:0}, best:{}}; saveLocal();
+  if (Sync.user) Sync.fb.fs.setDoc(Sync.ref(), {cards:{}, newDay:state.newDay, best:{}, updatedAt: Date.now()});
   renderStats(); renderTable(); toast("Прогресс сброшен");
 };
+
+/* ---------- игры ---------- */
+// Игры не трогают расписание карточек: это разминка и закрепление. Сохраняются только рекорды (state.best).
+const GAMES = {
+  blitz:    {title:"⚡ Блиц", desc:"60 секунд, вопросы с вариантами: картинка, начало, прикрепление, «кто из них…»", unit:"очк.", hi:true},
+  blitzPic: {title:"🖼 Блиц по картинкам", desc:"60 секунд: узнать мышцу по иллюстрации", unit:"очк.", hi:true},
+  odd:      {title:"🤔 Кто лишний", desc:"10 раундов: три мышцы объединяет правило, одна — нет", unit:"из 10", hi:true},
+  pairs_i:  {title:"🔗 Пары: прикрепление", desc:"Соединить 5 мышц с местом прикрепления", unit:"с", hi:false},
+  pairs_o:  {title:"🔗 Пары: начало", desc:"Соединить 5 мышц с местом начала", unit:"с", hi:false},
+  pairs_p:  {title:"🔗 Пары: картинки", desc:"Соединить 5 мышц с иллюстрациями", unit:"с", hi:false},
+};
+let G = null;
+
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const take = (a, n) => shuffle(a).slice(0, n);
+const clause = t => t.toLowerCase().split(/[,.(;—]/)[0].trim();   // «главное» место: до первой запятой/точки
+const byNum = n => C.muscles.find(m => m.n === n);
+const gMuscles = () => C.muscles.filter(m => prefs.blocks.includes(m.g));
+const gSets = () => (C.sets || []).filter(s => prefs.blocks.includes(s.g));
+const setPool = s => s.outsiders || C.muscles.filter(m => m.g === s.g && !s.members.includes(m.n) && !(s.exclude || []).includes(m.n)).map(m => m.n);
+// n штук с попарно разными ключами (чтобы среди вариантов не оказалось двух верных)
+function distinct(list, n, key, used = [], ordered = false){
+  const keys = new Set(used), out = [];
+  for (const x of ordered ? list : shuffle(list)){ const k = key(x); if (keys.has(k)) continue; keys.add(k); out.push(x); if (out.length === n) break; }
+  return out;
+}
+
+function saveRecord(id, v){
+  state.best ||= {};
+  const cur = state.best[id], better = cur === undefined || (GAMES[id].hi ? v > cur : v < cur);
+  if (better){ state.best[id] = v; persist(); }
+  return better && cur !== undefined ? "new" : better ? "first" : "";
+}
+const fmtBest = id => state.best?.[id] !== undefined ? `Рекорд: ${state.best[id]} ${GAMES[id].unit}` : "Рекорда пока нет";
+
+function gameAvail(id){
+  const ms = gMuscles();
+  if (id === "blitz") return ms.length >= 4;
+  if (id === "blitzPic") return ms.filter(m => IMG[m.n]).length >= 4;
+  if (id === "odd") return gSets().length > 0;
+  if (id === "pairs_p") return ms.filter(m => IMG[m.n]).length >= 5;
+  if (id.startsWith("pairs_")) { const k = id.slice(-1); return nonConflicting(shuffle(ms.filter(m => m[k].length <= 120)), 5, k).length === 5; }
+}
+function renderGames(){
+  if (!C) return;
+  $("#g-blocks").innerHTML = Object.entries(C.groups).map(([k,v]) =>
+    `<label class="chip"><input type="checkbox" value="${k}" ${prefs.blocks.includes(k)?"checked":""}>${v}</label>`).join("");
+  $("#g-list").innerHTML = Object.entries(GAMES).map(([id, g]) => {
+    const ok = gameAvail(id);
+    return `<div class="box gcard"><div class="gtext"><div class="gtitle">${g.title}</div><div class="small muted">${g.desc}</div>
+      <div class="small gbest">${ok ? fmtBest(id) : "Мало материала в выбранных блоках"}</div></div>
+      <button class="btn primary" data-game="${id}" ${ok ? "" : "disabled"}>Играть</button></div>`;
+  }).join("");
+  document.querySelectorAll("[data-game]").forEach(b => b.onclick = () => startGame(b.dataset.game));
+}
+$("#g-blocks").onchange = () => {
+  prefs.blocks = [...document.querySelectorAll("#g-blocks input:checked")].map(i => i.value);
+  savePrefs(); renderChips(); renderStats(); renderGames();
+};
+
+function startGame(id){
+  stopGame();
+  $("#g-menu").classList.add("hide"); $("#g-play").classList.remove("hide"); window.scrollTo(0, 0);
+  if (id === "blitz" || id === "blitzPic") startBlitz(id);
+  else if (id === "odd") startOdd();
+  else startPairs(id);
+}
+function stopGame(){
+  if (G?.timer) clearInterval(G.timer);
+  G = null;
+  $("#g-play").classList.add("hide"); $("#g-menu").classList.remove("hide");
+}
+function backToGames(){ stopGame(); renderGames(); window.scrollTo(0, 0); }
+function playShell(stat, body){
+  $("#g-play").innerHTML = `<div class="gbar"><span id="g-stat">${stat}</span><button class="linkbtn" id="g-exit">выйти</button></div><div class="box">${body}</div>`;
+  $("#g-exit").onclick = backToGames;
+}
+function resultScreen(title, big, lines, again, extra = ""){
+  $("#g-play").innerHTML = `<div class="box center"><h2>${title}</h2><div class="big">${big}</div>${lines.map(l => `<p class="muted" style="margin:6px 0">${l}</p>`).join("")}
+    <div class="row" style="justify-content:center;margin-top:14px"><button class="btn primary" id="g-again">Ещё раз</button><button class="btn" id="g-back">К играм</button></div></div>${extra}`;
+  $("#g-again").onclick = () => startGame(again);
+  $("#g-back").onclick = backToGames;
+}
+const recordLine = (r, id) => r === "new" ? "🏆 Новый рекорд!" : r === "first" ? "Первый результат записан" : fmtBest(id);
+
+/* --- Блиц --- */
+// Два места «конфликтуют» (могут оказаться одним и тем же ответом), если кости у них общие (или кость не указана)
+// и совпадают ≥2 значимых слова, либо одно описание целиком входит в другое.
+// «шероховатая линия» ~ «средняя треть шероховатой линии» — да; «большой бугорок» ~ «малый бугорок» — нет;
+// «внутренний край лопатки» ~ «внутренний край стопы» — нет (разные кости).
+const BONES = new Set("лопа плеч бедр ББЕР МБЕР луче локт стоп ребр позв груд ключ крес подв лобк седа пято голе заты висо надк".split(" "));
+const GENERIC = new Set("кост част пове голо мышц отро".split(" "));
+const STOP = new Set(["и","к","от","до","с","в","на","его","ее","её","их","все","всех","через","между","под","над","при","или","вплоть"]);
+function stems(t){
+  const words = t.toLowerCase().replace(/[^а-яё\s]/g, " ").split(/\s+/).filter(w => w.length >= 3 && !STOP.has(w));
+  const s = words.map(w => w.includes("берцов") ? (w.startsWith("больш") ? "ББЕР" : "МБЕР") : w.slice(0, 4)).filter(x => !GENERIC.has(x));
+  return {bones: new Set(s.filter(x => BONES.has(x))), rest: new Set(s.filter(x => !BONES.has(x)))};
+}
+function conflict(a, b){
+  if (a.trim().toLowerCase() === b.trim().toLowerCase()) return true;
+  const A = stems(a), B = stems(b);
+  if (A.bones.size && B.bones.size && ![...A.bones].some(x => B.bones.has(x))) return false;
+  let n = 0; for (const s of A.rest) if (B.rest.has(s)) n++;
+  const sub = (X, Y) => X.size > 0 && [...X].every(x => Y.has(x));
+  return n >= 2 || (n >= 1 && (sub(A.rest, B.rest) || sub(B.rest, A.rest)));
+}
+function nonConflicting(list, n, k, ref = []){
+  const chosen = [];
+  for (const x of list){
+    if ([...ref, ...chosen].some(y => conflict(x[k], y[k]))) continue;
+    chosen.push(x); if (chosen.length === n) break;
+  }
+  return chosen;
+}
+// неверные варианты — сначала из того же блока, что и правильный ответ (так труднее)
+const nearFirst = (m, list) => [...shuffle(list.filter(x => x.g === m.g)), ...shuffle(list.filter(x => x.g !== m.g))];
+function qPic(ms){
+  const c = ms.filter(m => IMG[m.n]); if (c.length < 4) return null;
+  const m = pick(c), opts = [m, ...nearFirst(m, c.filter(x => x !== m)).slice(0, 3)];
+  return {prompt:"Что это за мышца?", img:m.n, options:shuffle(opts).map(x => ({text:x.name, ok:x === m})), answer:m.name};
+}
+function qField(ms, k){   // мышца → место
+  const c = ms.filter(m => m[k].length <= 130); if (c.length < 4) return null;
+  const m = pick(c), others = nonConflicting(nearFirst(m, c.filter(x => x !== m)), 3, k, [m]);
+  if (others.length < 3) return null;
+  return {prompt:`${k === "i" ? "Куда крепится" : "Откуда начинается"} ${m.name.toLowerCase()}?`,
+    options:shuffle([m, ...others]).map(x => ({text:x[k], ok:x === m})), answer:m[k]};
+}
+function qFieldRev(ms, k){   // место → мышца
+  const c = ms.filter(m => m[k].length <= 130); if (c.length < 4) return null;
+  const m = pick(c), others = nonConflicting(nearFirst(m, c.filter(x => x !== m)), 3, k, [m]);
+  if (others.length < 3) return null;
+  return {prompt:`${k === "i" ? "Что крепится" : "Что начинается"} сюда: «${m[k]}»`,
+    options:shuffle([m, ...others]).map(x => ({text:x.name, ok:x === m})), answer:m.name};
+}
+function qSet(){
+  const sets = gSets(); if (!sets.length) return null;
+  const s = pick(sets), m = pick(s.members), outs = take(setPool(s), 3).map(byNum);
+  return {prompt:`Кто из них ${s.one}?`, options:shuffle([byNum(m), ...outs]).map(x => ({text:x.name, ok:x.n === m})), answer:byNum(m).name};
+}
+function nextBlitz(){
+  if (!G || G.over) return;
+  const ms = gMuscles();
+  const gens = G.id === "blitzPic" ? [() => qPic(ms)]
+    : [() => qPic(ms), () => qField(ms, "i"), () => qField(ms, "o"), () => qFieldRev(ms, "i"), () => qFieldRev(ms, "o"), qSet, qSet];
+  let q = null;
+  for (let t = 0; t < 30 && !q; t++){ const c = pick(gens)(); if (c && !G.recent.includes(c.prompt + c.img)) q = c; }
+  q ||= pick(gens)();
+  G.q = q; G.lock = false; G.recent = [...G.recent.slice(-6), q.prompt + q.img];
+  playShell(blitzStat(), `<div class="qname">${esc(q.prompt)}</div>${q.img ? `<img class="fig qfig" src="${IMG[q.img]}" alt="">` : ""}
+    <div class="opts">${q.options.map((o, i) => `<button class="opt" data-i="${i}"><span class="kb">${i + 1}</span>${esc(o.text)}</button>`).join("")}</div>`);
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => blitzAnswer(+b.dataset.i));
+}
+const blitzStat = () => `⏱ <b id="g-time">${Math.max(0, Math.ceil((G.end - Date.now()) / 1000))}</b> с · очки <b>${G.score}</b>${G.streak >= 3 ? ` · 🔥${G.streak}` : ""}`;
+function blitzAnswer(i){
+  if (!G || G.lock || G.over) return;
+  G.lock = true;
+  const btns = [...document.querySelectorAll(".opt")], right = G.q.options.findIndex(o => o.ok);
+  if (i === right){ btns[i].classList.add("ok"); G.score++; G.streak++; G.bestStreak = Math.max(G.bestStreak, G.streak); setTimeout(nextBlitz, 250); }
+  else {
+    btns[i].classList.add("bad"); btns[right].classList.add("ok"); G.streak = 0;
+    G.miss.push({q:G.q.prompt, a:G.q.answer, img:G.q.img});
+    setTimeout(nextBlitz, 1200);
+  }
+  $("#g-stat").innerHTML = blitzStat();
+}
+function startBlitz(id){
+  G = {id, score:0, streak:0, bestStreak:0, miss:[], recent:[], end: Date.now() + 60e3};
+  G.timer = setInterval(() => {
+    if (!G) return;
+    const t = $("#g-time"); if (t) t.textContent = Math.max(0, Math.ceil((G.end - Date.now()) / 1000));
+    if (Date.now() >= G.end) finishBlitz();
+  }, 200);
+  nextBlitz();
+}
+function finishBlitz(){
+  clearInterval(G.timer); G.over = true;
+  const g = G, r = saveRecord(g.id, g.score);
+  const miss = g.miss.length ? `<div class="box"><h2>Ошибки — повторите</h2>${g.miss.map(x =>
+    `<div class="miss">${x.img ? `<img src="${IMG[x.img]}" alt="">` : ""}<div><div class="small muted">${esc(x.q)}</div><div>${esc(x.a)}</div></div></div>`).join("")}</div>` : "";
+  resultScreen("Время! ⚡", g.score, [recordLine(r, g.id), `Лучшая серия подряд: ${g.bestStreak}`, `Ошибок: ${g.miss.length}`], g.id, miss);
+}
+
+/* --- Кто лишний --- */
+function startOdd(){ G = {id:"odd", round:0, score:0, used:[], miss:[]}; nextOdd(); }
+function nextOdd(){
+  if (G.round >= 10) return finishOdd();
+  let sets = gSets().filter(s => !G.used.includes(s.id));
+  if (!sets.length){ G.used = []; sets = gSets(); }
+  const s = pick(sets); G.used.push(s.id);
+  const out = pick(setPool(s)), mem = take(s.members, 3);
+  G.cur = {s, out, opts: shuffle([...mem, out])};
+  G.lock = false; G.round++;
+  playShell(`Раунд <b>${G.round}</b> из 10 · верно <b>${G.score}</b>`,
+    `<div class="qname">Кто лишний?</div><div class="small muted">У трёх мышц есть общее свойство, у одной — нет.</div>
+     <div class="opts">${G.cur.opts.map((n, i) => `<button class="opt" data-i="${i}"><span class="kb">${i + 1}</span>${esc(byNum(n).name)}</button>`).join("")}</div>
+     <div id="g-expl"></div>`);
+  document.querySelectorAll(".opt").forEach(b => b.onclick = () => oddAnswer(+b.dataset.i));
+}
+function oddAnswer(i){
+  if (!G || G.lock) return;
+  G.lock = true;
+  const {s, out, opts} = G.cur, btns = [...document.querySelectorAll(".opt")], right = opts.indexOf(out);
+  const ok = i === right;
+  if (ok) G.score++; else { btns[i].classList.add("bad"); G.miss.push({q:`Лишняя: ${byNum(out).name}`, a:`Остальные ${s.many}`}); }
+  btns[right].classList.add("ok");
+  $("#g-stat").innerHTML = `Раунд <b>${G.round}</b> из 10 · верно <b>${G.score}</b>`;
+  $("#g-expl").innerHTML = `<div class="hint" style="border-color:var(--${ok ? "ok" : "bad"})"><b style="color:var(--${ok ? "ok" : "bad"})">${ok ? "Верно!" : "Не то."}</b>
+    Лишняя — <b>${esc(byNum(out).name)}</b>. Остальные ${esc(s.many)}.</div>
+    <button class="btn primary" id="g-next" style="margin-top:12px">${G.round >= 10 ? "Итоги" : "Дальше"}</button>`;
+  $("#g-next").onclick = nextOdd; $("#g-next").focus();
+}
+function finishOdd(){
+  const g = G, r = saveRecord("odd", g.score);
+  const miss = g.miss.length ? `<div class="box"><h2>Ошибки — повторите</h2>${g.miss.map(x => `<div class="miss"><div><div>${esc(x.q)}</div><div class="small muted">${esc(x.a)}</div></div></div>`).join("")}</div>` : "";
+  resultScreen("Кто лишний — итоги", `${g.score}/10`, [recordLine(r, "odd")], "odd", miss);
+}
+
+/* --- Пары --- */
+function startPairs(id){
+  const k = id.slice(-1), ms = gMuscles();
+  const items = k === "p" ? take(ms.filter(m => IMG[m.n]), 5) : nonConflicting(shuffle(ms.filter(m => m[k].length <= 120)), 5, k);
+  G = {id, k, items, targets: shuffle(items), done: new Set(), mistakes:0, selN:null, selT:null, start: Date.now()};
+  const what = {i:"место прикрепления", o:"место начала", p:"картинку"}[k];
+  playShell(pairsStat(), `<div class="small muted">Выберите мышцу, потом её ${what} (или наоборот).</div>
+    <div class="pchips">${items.map(m => `<button class="pchip" data-n="${m.n}">${esc(m.name)}</button>`).join("")}</div>
+    <div class="ptargets ${k === "p" ? "grid" : ""}">${G.targets.map(m => k === "p"
+      ? `<button class="opt ptarget" data-n="${m.n}"><img src="${IMG[m.n]}" alt=""></button>`
+      : `<button class="opt ptarget" data-n="${m.n}">${esc(m[k])}</button>`).join("")}</div>`);
+  document.querySelectorAll(".pchip").forEach(b => b.onclick = () => pairsSel("N", b));
+  document.querySelectorAll(".ptarget").forEach(b => b.onclick = () => pairsSel("T", b));
+  G.timer = setInterval(() => { const s = $("#g-stat"); if (s && G) s.innerHTML = pairsStat(); }, 500);
+}
+const pairsStat = () => `⏱ <b>${Math.floor((Date.now() - G.start) / 1000)}</b> с · пар <b>${G.done.size}</b>/5 · ошибок <b>${G.mistakes}</b>`;
+function pairsSel(side, b){
+  if (!G || G.done.has(+b.dataset.n) && b.classList.contains("ok")) return;
+  const key = side === "N" ? "selN" : "selT", cls = side === "N" ? ".pchip" : ".ptarget";
+  document.querySelectorAll(cls).forEach(x => x.classList.remove("sel"));
+  G[key] = b; b.classList.add("sel");
+  if (!G.selN || !G.selT) return;
+  const a = G.selN, t = G.selT; G.selN = G.selT = null;
+  a.classList.remove("sel"); t.classList.remove("sel");
+  if (a.dataset.n === t.dataset.n){
+    a.classList.add("ok"); t.classList.add("ok"); a.disabled = t.disabled = true; G.done.add(+a.dataset.n);
+    if (G.done.size === G.items.length) return setTimeout(finishPairs, 350);
+  } else {
+    G.mistakes++; [a, t].forEach(x => { x.classList.add("bad"); setTimeout(() => x.classList.remove("bad"), 500); });
+  }
+  $("#g-stat").innerHTML = pairsStat();
+}
+function finishPairs(){
+  clearInterval(G.timer);
+  const g = G, sec = Math.round((Date.now() - g.start) / 1000), total = sec + g.mistakes * 5, r = saveRecord(g.id, total);
+  resultScreen("Все пары собраны 🔗", `${total} с`, [`Время ${sec} с${g.mistakes ? ` + ${g.mistakes} × 5 с штрафа за ошибки` : ", без ошибок"}`, recordLine(r, g.id)], g.id);
+}
+
+function gameKey(e){
+  if (!G) return false;
+  if (/^[1-4]$/.test(e.key) && (G.id.startsWith("blitz") || G.id === "odd")){ const b = document.querySelectorAll(".opt")[+e.key - 1]; if (b) b.click(); return true; }
+  if (e.key === "Enter" && $("#g-next")){ e.preventDefault(); $("#g-next").click(); return true; }
+  return false;
+}
 
 /* ---------- wiring ---------- */
 document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
   document.querySelectorAll("nav button").forEach(x => x.classList.toggle("active", x === b));
   document.querySelectorAll(".panel").forEach(p => p.classList.toggle("active", p.id === "p-" + b.dataset.tab));
   window.scrollTo(0, 0);
+  if (G) stopGame();
+  if (b.dataset.tab === "games") renderGames();
 });
-$("#blocks").onchange = $("#types").onchange = $("#prompt").onchange = readChips;
+$("#blocks").onchange = $("#types").onchange = $("#prompt").onchange = $("#focus").onchange = $("#bookorder").onchange = readChips;
 $("#newlimit").onchange = readChips;
 $("#start").onclick = () => startSession(false);
 $("#cram").onclick = () => startSession(true);
@@ -745,6 +1066,7 @@ document.querySelectorAll(".grades button").forEach(b => b.onclick = () => grade
 $("#search").oninput = renderTable;
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") $("#lightbox").classList.add("hide");
+  if ($("#p-games").classList.contains("active")){ if (!e.target.closest("input,textarea")) gameKey(e); return; }
   if (!S) return;
   if (e.target.tagName === "TEXTAREA"){ if (e.key === "Enter" && (e.metaKey || e.ctrlKey)){ e.preventDefault(); reveal(); } return; }
   if (e.code === "Space" || e.key === "Enter"){ e.preventDefault(); S.shown ? grade(2) : reveal(); }
